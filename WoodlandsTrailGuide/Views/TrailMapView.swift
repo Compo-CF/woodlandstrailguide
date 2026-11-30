@@ -106,9 +106,15 @@ struct TrailMapView: UIViewRepresentable {
         }
 
         if coord.appliedNavigationActive != navigationActive {
-            let mode: MKUserTrackingMode = navigationActive ? .followWithHeading : .none
-            mapView.setUserTrackingMode(mode, animated: true)
-            coord.applyNavigationCamera(to: mapView, active: navigationActive)
+            if navigationActive {
+                // Camera FIRST, tracking SECOND. Doing it the other way round
+                // cancels the tracking: see applyNavigationCamera.
+                coord.applyNavigationCamera(to: mapView, active: true)
+                mapView.setUserTrackingMode(.followWithHeading, animated: true)
+            } else {
+                mapView.setUserTrackingMode(.none, animated: true)
+                coord.applyNavigationCamera(to: mapView, active: false)
+            }
             coord.appliedNavigationActive = navigationActive
         }
 
@@ -118,9 +124,10 @@ struct TrailMapView: UIViewRepresentable {
             if !navigationActive {
                 mapView.setUserTrackingMode(.follow, animated: true)
             } else {
-                mapView.setUserTrackingMode(.followWithHeading, animated: true)
-                // Recentering mid-walk must not flatten the map back out.
+                // Re-pitch first, then re-enable tracking — same ordering
+                // rule as above, for the same reason.
                 coord.applyNavigationCamera(to: mapView, active: true)
+                mapView.setUserTrackingMode(.followWithHeading, animated: true)
             }
             coord.appliedRecenterTick = recenterTick
         }
@@ -345,10 +352,28 @@ struct TrailMapView: UIViewRepresentable {
         /// Woodlands has roughly 63ft of relief across the entire township
         /// (sampled 2026-11-11: 43.2m-62.3m). The buildings at Town Center
         /// and along the Waterway are the actual payoff.
+        /// ## Call this BEFORE enabling tracking, never after
+        /// `setCamera` reads to MapKit as the user taking hold of the map, so
+        /// it silently resets `userTrackingMode` to `.none`. 2.0.3 shipped
+        /// exactly that: tracking was switched on and then cancelled by this
+        /// call on the very next line, so **the map never followed the
+        /// walker** — found on the first real GPS walk, 2026-12-01. Setting
+        /// the camera first and enabling tracking after is safe: tracking
+        /// then drives centre and heading while keeping pitch and altitude.
+        ///
+        /// The pre-2.0.3 code mutated `mapView.camera.altitude` in place,
+        /// which avoided the trap; replacing it with `setCamera` is what
+        /// broke it.
         func applyNavigationCamera(to mapView: MKMapView, active: Bool) {
             let current = mapView.camera
+            // Starting a walk centres on the WALKER, not on wherever the map
+            // happens to be sitting. 2.0.3 used `centerCoordinate` here, which
+            // is why the blue dot could end up off-screen entirely.
+            let centre = active
+                ? (mapView.userLocation.location?.coordinate ?? current.centerCoordinate)
+                : current.centerCoordinate
             let camera = MKMapCamera(
-                lookingAtCenter: current.centerCoordinate,
+                lookingAtCenter: centre,
                 // Deactivating keeps wherever the user had zoomed to and
                 // only drops the pitch; activating snaps to walking range.
                 fromDistance: active ? Self.navigationDistance

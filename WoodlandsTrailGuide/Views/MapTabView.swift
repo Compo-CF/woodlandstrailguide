@@ -1177,6 +1177,19 @@ struct MapTabView: View {
         }
     }
 
+    /// One figure in the live walk-stats row.
+    private func navStat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value)
+                .font(.title3.weight(.semibold).monospacedDigit())
+                .foregroundStyle(Natural.ink)
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(Natural.inkMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func activeNavigationContent(_ r: Router.Route) -> some View {
         let progress = routeProgress
         let upcoming = progress?.upcomingInstruction ?? r.turnInstructions.first
@@ -1184,6 +1197,15 @@ struct MapTabView: View {
         let remaining = progress?.remainingMeters ?? r.lengthMeters
         let distanceToNext = progress?.distanceToNext ?? r.turnInstructions.first?.legMeters ?? 0
         let offRoute = (progress?.distanceFromRoute ?? 0) > 30
+        // How far through the route, not GPS odometry: it has to be the
+        // complement of "to go" or the two numbers wouldn't add up on screen.
+        let covered = max(0, r.lengthMeters - remaining)
+        // CLLocation.speed is m/s and is NEGATIVE when the fix can't supply
+        // one, which is common at the start of a walk and under tree cover.
+        // Shown to one decimal: at walking pace it is too noisy to justify
+        // more precision than that.
+        let rawSpeed = locationManager.location?.speed ?? -1
+        let speedValue = rawSpeed < 0 ? "—" : String(format: "%.1f", rawSpeed * 2.236936)
 
         return VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 14) {
@@ -1224,11 +1246,15 @@ struct MapTabView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 10)
 
+            HStack(alignment: .bottom, spacing: 0) {
+                navStat(String(format: "%.2f", covered / 1609.344), "mi covered")
+                navStat(String(format: "%.2f", remaining / 1609.344), "mi to go")
+                navStat(speedValue, "mph")
+            }
+            .padding(.bottom, 12)
+
             HStack(spacing: 6) {
-                Text(String(format: "%.2f mi", remaining / 1609.344))
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(Natural.ink)
-                Text("· \(travelTime(meters: remaining)) remaining")
+                Text("\(travelTime(meters: remaining)) remaining")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(Natural.inkMuted)
                 Spacer()
