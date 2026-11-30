@@ -43,24 +43,45 @@ enum AdUnits {
 /// unavoidable: the height is whatever AdMob returns, so it cannot be a
 /// constant.
 ///
-/// Renders nothing until an ad loads, so the safe-area inset collapses to
-/// zero and the map gets the space back.
+/// Reserves the adaptive height immediately and collapses to zero only once a
+/// request has actually come back unfilled -- so a no-fill still gives the map
+/// its space back, without the view having to start at zero to get there.
 struct MapBannerAd: View {
     let adUnitID: String
 
-    /// Set from the ad's own `adSize` once it loads; nil whenever there is
-    /// nothing to show.
-    @State private var adSize: CGSize?
+    /// Height to reserve. **Starts at the anchored adaptive size, not nil.**
+    ///
+    /// It used to start nil, i.e. `height: 0`, and that deadlocked (found
+    /// 2026-11-30): a zero-height representable inside `.safeAreaInset` never
+    /// got `makeUIView` called, so no ad was ever requested, so no size ever
+    /// came back, so it stayed at zero. The retry in `Coordinator` could not
+    /// break it either -- retries only run after a load attempt, and no load
+    /// was ever attempted.
+    ///
+    /// Evidence: production requests on the Map unit fell ~97% the week 2.0.2
+    /// shipped (~37/wk to ~1/wk) while real App Store sessions held steady at
+    /// 5-12/wk, so it was not a usage drop.
+    ///
+    /// Set to the ad's own size on load, and back to nil only on a *failed*
+    /// load, which is the only case the collapse was ever for.
+    @State private var adSize: CGSize? = BannerAdView.anchoredAdaptiveSize()
+
+    /// True once an ad is actually on screen. Deliberately separate from
+    /// `adSize`: reserving height is not the same as having something to show,
+    /// and the reserved space must stay transparent until it does, or the
+    /// pre-load gap reads as the blank band this was meant to remove.
+    @State private var hasAd = false
 
     var body: some View {
         // One representable, kept in the tree across load/fail so the ad is
-        // never recreated by a frame change. Zero height when empty.
+        // never recreated by a frame change.
         BannerAdView(adUnitID: adUnitID) { size in
             adSize = size
+            hasAd = size != nil
         }
         .frame(width: adSize?.width, height: adSize?.height ?? 0)
         .frame(maxWidth: .infinity)
-        .background(Natural.cardBg.opacity(adSize == nil ? 0 : 1))
+        .background(hasAd ? Natural.cardBg : Color.clear)
     }
 }
 
@@ -88,10 +109,7 @@ struct BannerAdView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> GADBannerView {
-        let adSize = GADCurrentOrientationAnchoredAdaptiveBannerAdSizeWithWidth(
-            Self.windowWidth()
-        )
-        let banner = GADBannerView(adSize: adSize)
+        let banner = GADBannerView(adSize: Self.anchoredAdaptiveAdSize())
         banner.adUnitID = adUnitID
         banner.rootViewController = Self.topViewController()
         banner.delegate = context.coordinator
@@ -162,6 +180,22 @@ struct BannerAdView: UIViewRepresentable {
             retryWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         }
+    }
+
+    /// The anchored adaptive ad size for this device.
+    ///
+    /// Synchronous, which is the whole reason `MapBannerAd` can reserve the
+    /// right height *before* the first request. (The Flutter plugin's
+    /// equivalent is async, which is why the Android twin has to load from
+    /// `didChangeDependencies` instead -- and why Android never hit the
+    /// zero-height deadlock this guards against.)
+    static func anchoredAdaptiveAdSize() -> GADAdSize {
+        GADCurrentOrientationAnchoredAdaptiveBannerAdSizeWithWidth(windowWidth())
+    }
+
+    /// The same size as a `CGSize`, for laying out the reserved space.
+    static func anchoredAdaptiveSize() -> CGSize {
+        anchoredAdaptiveAdSize().size
     }
 
     /// Width to request the adaptive banner at. The banner spans the bottom
