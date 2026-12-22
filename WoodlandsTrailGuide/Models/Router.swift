@@ -91,7 +91,9 @@ struct RoutePlan: Hashable {
         let total = String(format: "%.1f", route.lengthMeters / 1609.344)
         let trailShare = route.lengthMeters > 0 ? route.trailMeters / route.lengthMeters : 0
         if surfacePreference == .natural, trailShare < 0.75 {
-            out.append("\(trail) of \(total) mi is natural trail. The rest is paved.")
+            out.append(trail == "0.0"
+                ? "There is no natural trail close enough. This route is paved."
+                : "\(trail) of \(total) mi is natural trail. The rest is paved.")
         } else if surfacePreference == .paved, trailShare > 0.1 {
             out.append("\(trail) of \(total) mi is natural trail, not paved.")
         }
