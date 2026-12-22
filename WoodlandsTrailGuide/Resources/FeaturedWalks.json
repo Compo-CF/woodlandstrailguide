@@ -26,73 +26,83 @@
   {
     "id": "creekside-park-family-friendly",
     "name": "Creekside Park Family Loop",
-    "description": "Flat, stroller-friendly 1.4-mile loop through Creekside Park past the Rob Fleming amphitheater and the sports fields. Passes a playground and a splash pad in season.",
+    "description": "An easy 1.1-mile paved loop from the Rob Fleming Park parking lot. It goes around the pond side of the park, then returns along Creekside Green Drive.",
     "village": "Creekside Park",
     "park": "Rob Fleming Park",
     "difficulty": "easy",
-    "distanceMiles": 1.4,
-    "elevationGainFeet": 15,
+    "distanceMiles": 1.1,
+    "elevationGainFeet": null,
     "waypoints": [
-      { "lat": 30.1710, "lon": -95.5560, "note": "Rob Fleming Park south lot" },
-      { "lat": 30.1730, "lon": -95.5540, "note": "Playground" },
-      { "lat": 30.1750, "lon": -95.5570, "note": "Sports fields" },
-      { "lat": 30.1710, "lon": -95.5560, "note": "Return" }
+      { "lat": 30.144306, "lon": -95.512607, "note": "Start at the Rob Fleming Park lot by the pavilion" },
+      { "lat": 30.145772, "lon": -95.5152, "note": "Creekside Forest Drive pathway" },
+      { "lat": 30.146634, "lon": -95.517961, "note": "Northwest corner of the park" },
+      { "lat": 30.145094, "lon": -95.516989, "note": "Pond and fountain" },
+      { "lat": 30.144164, "lon": -95.516932, "note": "Creekside Green Drive pathway" },
+      { "lat": 30.14205, "lon": -95.513104, "note": "Turn back toward the park" },
+      { "lat": 30.144306, "lon": -95.512607, "note": "Back at the parking lot" }
     ],
     "highlights": [
-      "Playground and splash pad along the route",
-      "Rob Fleming amphitheater (concerts in summer)",
-      "Wide, flat pathway — good for strollers and new walkers"
+      "Playgrounds, a pavilion and picnic tables near the start",
+      "Pond with a fountain and a pier",
+      "Paved the whole way, with no retraced steps"
     ],
     "bestTime": "Late afternoon",
-    "seasonality": "All seasons; splash pad open in warmer months",
+    "seasonality": "All seasons",
     "curatedBy": "Anthony Compofelice"
   },
   {
     "id": "sterling-ridge-forest-walk",
-    "name": "Sterling Ridge Forest Walk",
-    "description": "3.2 miles winding through Sterling Ridge under mature pine and oak canopy. Quieter than the eastern villages — you'll often have the trail to yourself.",
+    "name": "Sterling Ridge Park Loop",
+    "description": "A 3.4-mile loop on the paved pathways through Sterling Ridge. It starts at Pepperdale Park, follows Woodlands Parkway and Terramont Drive to Montfair Park, and comes back along Player Bend Drive.",
     "village": "Sterling Ridge",
     "park": null,
     "difficulty": "moderate",
-    "distanceMiles": 3.2,
-    "elevationGainFeet": 80,
+    "distanceMiles": 3.4,
+    "elevationGainFeet": null,
     "waypoints": [
-      { "lat": 30.1990, "lon": -95.5820, "note": "Trailhead near Sterling Ridge Drive" },
-      { "lat": 30.2020, "lon": -95.5860, "note": "Forest section" },
-      { "lat": 30.2040, "lon": -95.5810, "note": "Ridge overlook" },
-      { "lat": 30.1990, "lon": -95.5820, "note": "Return" }
+      { "lat": 30.18985, "lon": -95.57793, "note": "Start at Pepperdale Park" },
+      { "lat": 30.186452, "lon": -95.576023, "note": "Player Woods Drive at Woodlands Parkway" },
+      { "lat": 30.1901, "lon": -95.585234, "note": "Turn onto Terramont Drive" },
+      { "lat": 30.193436, "lon": -95.584047, "note": "Terramont Drive at Player Bend Drive" },
+      { "lat": 30.198869, "lon": -95.581679, "note": "Montfair Park, a little past halfway" },
+      { "lat": 30.200269, "lon": -95.575561, "note": "Turn onto Player Bend Drive" },
+      { "lat": 30.192439, "lon": -95.574233, "note": "Player Bend Drive pathway" },
+      { "lat": 30.192839, "lon": -95.577591, "note": "Turn onto Player Woods Drive" },
+      { "lat": 30.18985, "lon": -95.57793, "note": "Back at Pepperdale Park" }
     ],
     "highlights": [
-      "Dense pine and oak canopy the whole way",
-      "Quieter than most Woodlands trails",
-      "Small overlook at the midpoint"
+      "Playgrounds and water fountains at Pepperdale Park and Montfair Park",
+      "Parking at Pepperdale Park",
+      "Benches at Montfair Park, about 1.8 miles in"
     ],
-    "bestTime": "Anytime — shady even at midday",
+    "bestTime": "Anytime",
     "seasonality": "Best in spring and fall",
     "curatedBy": "Anthony Compofelice"
   },
   {
     "id": "town-center-waterway",
     "name": "Town Center Waterway Stroll",
-    "description": "1.6 miles along The Woodlands Waterway with fountains, public art, and restaurants nearby. Great for an evening walk before dinner or a coffee stop.",
+    "description": "A 2-mile loop around the middle of Town Center that crosses The Woodlands Waterway twice. It uses the pathways along the streets, not the walkway beside the water, and goes around Market Street and the Cynthia Woods Mitchell Pavilion.",
     "village": "Town Center",
     "park": null,
     "difficulty": "easy",
-    "distanceMiles": 1.6,
-    "elevationGainFeet": 10,
+    "distanceMiles": 2.0,
+    "elevationGainFeet": null,
     "waypoints": [
-      { "lat": 30.1590, "lon": -95.4590, "note": "Waterway Square" },
-      { "lat": 30.1620, "lon": -95.4560, "note": "Cynthia Woods Pavilion" },
-      { "lat": 30.1650, "lon": -95.4620, "note": "Market Street" },
-      { "lat": 30.1590, "lon": -95.4590, "note": "Return to Waterway Square" }
+      { "lat": 30.158659, "lon": -95.470811, "note": "Start at Timberloch Place and Grogans Mill Road" },
+      { "lat": 30.158327, "lon": -95.462228, "note": "Turn onto Six Pines Drive, toward the Waterway" },
+      { "lat": 30.162449, "lon": -95.461335, "note": "Six Pines Drive at Lake Robbins Drive" },
+      { "lat": 30.165894, "lon": -95.461514, "note": "Turn onto Lake Woodlands Drive" },
+      { "lat": 30.166017, "lon": -95.465977, "note": "Turn onto Grogans Mill Road, toward the Waterway" },
+      { "lat": 30.158659, "lon": -95.470818, "note": "Back at Timberloch Place" }
     ],
     "highlights": [
-      "Waterway fountains at Waterway Square",
-      "Public art installations along the walk",
-      "Restaurants and cafes at Market Street"
+      "Crosses the Waterway on Six Pines Drive and again on Grogans Mill Road",
+      "Goes around Market Street and the Pavilion",
+      "A true loop, with no retraced steps"
     ],
     "bestTime": "Evening",
-    "seasonality": "Year-round; extra beautiful during holiday lights",
+    "seasonality": "Year-round",
     "curatedBy": "Anthony Compofelice"
   }
 ]
