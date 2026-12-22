@@ -2,22 +2,22 @@
   {
     "id": "grogans-scenic-loop",
     "name": "Grogan's Mill Scenic Loop",
-    "description": "A gentle 2-mile loop along Panther Branch that passes the Northshore boardwalk, three pedestrian bridges, and the sculpture garden at Millbend. Great starter walk if you're new to the pathway system.",
+    "description": "A gentle 1.8-mile loop through Millbend Loop Linear Park, returning along Fernridge Road without retracing a step. A good starter walk if you're new to the pathway system.",
     "village": "Grogan's Mill",
-    "park": "Northshore Park",
+    "park": "Millbend Loop Linear Park",
     "difficulty": "easy",
-    "distanceMiles": 2.1,
-    "elevationGainFeet": 45,
+    "distanceMiles": 1.8,
+    "elevationGainFeet": null,
     "waypoints": [
-      { "lat": 30.1650, "lon": -95.4900, "note": "Trailhead at Millbend parking" },
-      { "lat": 30.1665, "lon": -95.4880, "note": "First pedestrian bridge" },
-      { "lat": 30.1690, "lon": -95.4870, "note": "Boardwalk over the lake" },
-      { "lat": 30.1650, "lon": -95.4900, "note": "Return to Millbend parking" }
+      { "lat": 30.15138,  "lon": -95.453049, "note": "Start at the Millbend Loop Linear Park water fountain" },
+      { "lat": 30.143278, "lon": -95.458152, "note": "South end of the park pathway" },
+      { "lat": 30.147365, "lon": -95.459434, "note": "Fernridge Road pathway" },
+      { "lat": 30.15138,  "lon": -95.453049, "note": "Back at the water fountain" }
     ],
     "highlights": [
-      "Waterfront views along Panther Branch",
-      "Wooden pedestrian bridge at the 0.5 mile mark",
-      "Sculpture garden at Millbend midway through the loop"
+      "Follows the Millbend Loop Linear Park pathway",
+      "Water fountain and benches at the start",
+      "A true loop, with no retraced steps"
     ],
     "bestTime": "Morning or golden hour",
     "seasonality": "Year-round, especially good in fall",

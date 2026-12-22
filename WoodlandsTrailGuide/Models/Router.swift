@@ -74,6 +74,29 @@ struct RoutePlan: Hashable {
     /// on generate so ETA display and HealthKit logging match the intended
     /// activity, not whatever mode happened to be selected before.
     let activity: TravelMode
+
+    /// What to tell the user when `route` isn't quite what they asked for:
+    /// the pathway network has no route of that length here, or little of the
+    /// chosen surface. Empty when the plan was met.
+    func notes(for route: Router.Route) -> [String] {
+        var out: [String] = []
+        let ratio = route.lengthMeters / targetMeters
+        if abs(ratio - 1) > 0.15 {
+            let off = ratio > 1 ? "longer" : "shorter"
+            out.append(shape == .loop
+                ? "The closest loop from this start is \(off) than you asked for. Try Out & back, or start somewhere else."
+                : "The closest route from this start is \(off) than you asked for. Try starting somewhere more central.")
+        }
+        let trail = String(format: "%.1f", route.trailMeters / 1609.344)
+        let total = String(format: "%.1f", route.lengthMeters / 1609.344)
+        let trailShare = route.lengthMeters > 0 ? route.trailMeters / route.lengthMeters : 0
+        if surfacePreference == .natural, trailShare < 0.75 {
+            out.append("\(trail) of \(total) mi is natural trail. The rest is paved.")
+        } else if surfacePreference == .paved, trailShare > 0.1 {
+            out.append("\(trail) of \(total) mi is natural trail, not paved.")
+        }
+        return out
+    }
 }
 
 /// Where a planner-generated route should start from — the user's live
@@ -138,11 +161,16 @@ struct RouteDraft {
 struct Router {
     let graph: TrailGraph
 
+    /// Cost multiplier on the disfavored surface kind.
+    private static let surfacePenalty = 8.0
+
     struct Route {
         /// Ordered node indices from start to end.
         let nodes: [Int]
         /// Total route length in meters.
         let lengthMeters: Double
+        /// How much of `lengthMeters` is natural-surface trail.
+        var trailMeters: Double = 0
         /// Human-readable segments along the route: each is a (name, length)
         /// run of consecutive edges that share the same trail/pathway name.
         let namedSegments: [(name: String, lengthMeters: Double)]
@@ -216,51 +244,148 @@ struct Router {
         let nodeIndex: Int
     }
 
-    /// Find a graph node approximately `targetMeters` away from `start` by
-    /// route distance (not straight-line). Used for loop generation:
-    /// `route(through: [start, farNode, start])` yields a walk of roughly
-    /// `2 * targetMeters` that goes out and back on the network.
+    /// Picks the turnaround node for a planned route from `start` whose
+    /// WHOLE length, there and back, comes out near `targetMeters`. Pass the
+    /// result to `loopRoute` or `route(through: [start, far, start])`.
     ///
-    /// Runs a bounded Dijkstra (stops expanding at 1.5× target) and picks
-    /// the node whose distance is closest to the target.
+    /// Out-and-back: the return is the same path, so the turnaround sits at
+    /// half the target. Loop: the way home avoids the way out and is usually
+    /// longer, by an amount that depends on the local network. Aiming at half
+    /// the target therefore overshoots (about 50% in practice), so candidate
+    /// turnarounds at several distances and directions are each routed home
+    /// and the best complete loop wins.
     ///
-    /// `surfacePreference` applies the same paved/natural penalty used by
-    /// routing to the search itself (not just the eventual route), so e.g.
-    /// a "paved only" plan doesn't pick a far node buried deep in a natural-
-    /// surface cul-de-sac just because it's the raw-meters closest match —
-    /// under a non-`.any` preference this targets weighted, not physical,
-    /// distance, which is what we want here: proportionally less likely to
-    /// send the plan somewhere the disfavored surface dominates.
-    func farthestNode(from start: Int, atRouteDistance target: Double,
-                       surfacePreference: SurfacePreference = .any) -> Int? {
+    /// Distances are always real meters. `surfacePreference` steers the paths
+    /// and breaks ties; its penalty is never mistaken for distance.
+    func planFarNode(from start: Int, targetMeters: Double,
+                     shape: PlannedRouteShape = .loop,
+                     surfacePreference: SurfacePreference = .any) -> Int? {
         let n = graph.nodes.count
-        guard start >= 0, start < n, target > 0 else { return nil }
+        guard start >= 0, start < n, targetMeters > 0 else { return nil }
         let weight = Router.weight(for: surfacePreference, ways: graph.ways)
-        var dist = [Double](repeating: .infinity, count: n)
-        dist[start] = 0
+
+        // Shortest-path tree by weighted cost, carrying the real distance.
+        let maxOut = targetMeters * 0.55
+        var cost = [Double](repeating: .infinity, count: n)
+        var real = [Double](repeating: .infinity, count: n)
+        var prev = [Int](repeating: -1, count: n)
+        var reached: [Int] = []
+        cost[start] = 0
+        real[start] = 0
         var heap = MinHeap<HeapEntry>()
         heap.push(HeapEntry(node: start, dist: 0))
         while let cur = heap.pop() {
-            if cur.dist > dist[cur.node] { continue }
-            if cur.dist > target * 1.5 { continue }
+            if cur.dist > cost[cur.node] { continue }
+            if cur.node != start { reached.append(cur.node) }
+            if real[cur.node] > maxOut { continue }
             for edge in graph.adj[cur.node] {
                 let nd = cur.dist + edge.lengthMeters * weight(edge.wayIndex)
-                if nd < dist[edge.neighbor] {
-                    dist[edge.neighbor] = nd
+                if nd < cost[edge.neighbor] {
+                    cost[edge.neighbor] = nd
+                    real[edge.neighbor] = real[cur.node] + edge.lengthMeters
+                    prev[edge.neighbor] = cur.node
                     heap.push(HeapEntry(node: edge.neighbor, dist: nd))
                 }
             }
         }
-        var bestIdx = -1
-        var bestDelta = Double.infinity
-        for i in 0..<n where dist[i].isFinite && i != start {
-            let delta = abs(dist[i] - target)
-            if delta < bestDelta {
-                bestDelta = delta
-                bestIdx = i
+
+        // Share of an outbound path on the disfavored surface, 0...1.
+        func offSurface(_ i: Int) -> Double {
+            real[i] <= 0 ? 0 : (cost[i] / real[i] - 1) / (Router.surfacePenalty - 1)
+        }
+
+        // Best plain turnaround.
+        var best = -1
+        var bestScore = Double.infinity
+        for i in reached {
+            let score = Router.planScore(meters: 2 * real[i], target: targetMeters,
+                                         retracedShare: 0, offSurface: offSurface(i))
+            if score < bestScore {
+                bestScore = score
+                best = i
             }
         }
-        return bestIdx >= 0 ? bestIdx : nil
+        guard best >= 0 else { return nil }
+        if shape == .outAndBack { return best }
+
+        // Loops: route each candidate turnaround home and keep the best.
+        var bestLoopScore = Double.infinity
+        var bestLoop = best
+        let candidates = spreadTurnarounds(from: start, reached: reached, real: real,
+                                           target: targetMeters) + [best]
+        for far in candidates {
+            var path: [Int] = []
+            var at = far
+            while at != -1 {
+                path.append(at)
+                at = prev[at]
+            }
+            let used = Router.edgeKeys(path: path)
+            guard let home = _pathFrom(far, to: start, weight: weight, discourage: used) else { continue }
+            var retraced = 0.0
+            var off = real[far] * offSurface(far)
+            for i in home.edgeWays.indices {
+                let meters = edgeMeters(home.path[i], home.path[i + 1])
+                if used.contains(EdgeKey(home.path[i], home.path[i + 1])) { retraced += meters }
+                if weight(home.edgeWays[i]) > 1 { off += meters }
+            }
+            let total = real[far] + home.lengthMeters
+            let score = Router.planScore(meters: total, target: targetMeters,
+                                         retracedShare: 2 * retraced / total,
+                                         offSurface: off / total)
+            if score < bestLoopScore {
+                bestLoopScore = score
+                bestLoop = far
+            }
+            if bestLoopScore < 0.08 { break } // As close as anyone would notice.
+        }
+        return bestLoop
+    }
+
+    /// Loop turnaround candidates: in each compass sector around `start`, the
+    /// reached node nearest each of several fractions of `target`.
+    private func spreadTurnarounds(from start: Int, reached: [Int],
+                                   real: [Double], target: Double) -> [Int] {
+        let fractions = [0.45, 0.40, 0.35, 0.30, 0.25, 0.50, 0.20, 0.15]
+        let sectors = 8
+        var slots = [Int](repeating: -1, count: fractions.count * sectors)
+        var slotMiss = [Double](repeating: target * 0.03, count: slots.count)
+        let origin = graph.nodes[start]
+        let lonScale = cos(origin.latitude * .pi / 180)
+        for i in reached {
+            let node = graph.nodes[i]
+            let angle = atan2(node.latitude - origin.latitude,
+                              (node.longitude - origin.longitude) * lonScale)
+            let sector = Int((angle + .pi) / (2 * .pi) * Double(sectors)) % sectors
+            for f in fractions.indices {
+                let miss = abs(real[i] - fractions[f] * target)
+                let slot = f * sectors + sector
+                if miss < slotMiss[slot] {
+                    slotMiss[slot] = miss
+                    slots[slot] = i
+                }
+            }
+        }
+        return slots.filter { $0 >= 0 }
+    }
+
+    /// Lower is better. Distance comes first: past 10% off target the penalty
+    /// climbs steeply. Within that, prefer less retracing and more of the
+    /// chosen surface.
+    private static func planScore(meters: Double, target: Double,
+                                  retracedShare: Double, offSurface: Double) -> Double {
+        let miss = abs(meters - target) / target
+        return miss + 10 * max(0, miss - 0.10) + 0.5 * retracedShare + 0.5 * offSurface
+    }
+
+    private func edgeMeters(_ a: Int, _ b: Int) -> Double {
+        graph.adj[a].first { $0.neighbor == b }?.lengthMeters ?? 0
+    }
+
+    private func trailMeters(edgeWays: [Int], path: [Int]) -> Double {
+        edgeWays.indices.reduce(0) { sum, i in
+            graph.ways[edgeWays[i]].kind == "trail" ? sum + edgeMeters(path[i], path[i + 1]) : sum
+        }
     }
 
     /// Which ways a route travels along.
@@ -366,6 +491,7 @@ struct Router {
         return Route(
             nodes: combinedPath,
             lengthMeters: totalMeters,
+            trailMeters: trailMeters(edgeWays: combinedEdgeWays, path: combinedPath),
             namedSegments: collapseSegments(edgeWays: combinedEdgeWays, path: combinedPath),
             parks: uniqueParks(edgeWays: combinedEdgeWays),
             turnInstructions: buildTurnInstructions(edgeWays: combinedEdgeWays, path: combinedPath)
@@ -399,6 +525,7 @@ struct Router {
         return Route(
             nodes: combinedPath,
             lengthMeters: totalMeters,
+            trailMeters: trailMeters(edgeWays: combinedEdgeWays, path: combinedPath),
             namedSegments: collapseSegments(edgeWays: combinedEdgeWays, path: combinedPath),
             parks: uniqueParks(edgeWays: combinedEdgeWays),
             turnInstructions: buildTurnInstructions(edgeWays: combinedEdgeWays, path: combinedPath)
@@ -437,9 +564,9 @@ struct Router {
         case .any:
             return { _ in 1.0 }
         case .paved:
-            return { wayIndex in ways[wayIndex].kind == "trail" ? 8.0 : 1.0 }
+            return { wayIndex in ways[wayIndex].kind == "trail" ? surfacePenalty : 1.0 }
         case .natural:
-            return { wayIndex in ways[wayIndex].kind == "trail" ? 1.0 : 8.0 }
+            return { wayIndex in ways[wayIndex].kind == "trail" ? 1.0 : surfacePenalty }
         }
     }
 

@@ -340,9 +340,10 @@ struct RoutePlannerSheet: View {
         let router = Router(graph: graph)
         guard let start = router.nearestNode(to: coordinate),
               targetMeters > 0,
-              let far = router.farthestNode(
+              let far = router.planFarNode(
                 from: start,
-                atRouteDistance: targetMeters / 2,
+                targetMeters: targetMeters,
+                shape: shape,
                 surfacePreference: surfacePreference
               ) else {
             couldNotGenerate = true
